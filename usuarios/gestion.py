@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .forms import AltaUsuarioForm, FiltroUsuariosForm, UsuarioGestionForm
 from .models import Usuario
 from .permisos import rol_requerido
+from config.gestion import regreso, enlace_volver
 
 
 def _guardar_cuenta(form):
@@ -26,7 +27,7 @@ def _guardar_cuenta(form):
 @require_GET
 def lista(request):
     form = FiltroUsuariosForm(request.GET)
-    consulta = Usuario.objects.filter(rol__in=["CLIENTE", "BARBERO"]).order_by(
+    consulta = Usuario.objects.filter(rol__in=["CLIENTE", "BARBERO"]).select_related("perfil_barbero").order_by(
         "username"
     )
     if form.is_valid():
@@ -56,6 +57,7 @@ def lista(request):
             "pagina": pagina,
             "filtros": form,
             "parametros": parametros.urlencode(),
+            "volver_parametro": enlace_volver(request.get_full_path()),
         },
     )
 
@@ -63,36 +65,38 @@ def lista(request):
 @rol_requerido("ADMIN")
 @require_http_methods(["GET", "POST"])
 def crear(request):
+    volver_url = regreso(request,"usuarios:gestion")
     rol = request.GET.get("rol", "CLIENTE")
     form = AltaUsuarioForm(
         request.POST if request.method == "POST" else None, initial={"rol": rol}
     )
     if request.method == "POST" and form.is_valid() and _guardar_cuenta(form):
         messages.success(request, "Cuenta creada correctamente.")
-        return redirect("usuarios:gestion")
+        return redirect(volver_url)
     return render(
         request,
         "gestion/form.html",
-        {"form": form, "titulo": "Nueva cuenta", "volver": "usuarios:gestion"},
+        {"form": form, "titulo": "Nueva cuenta", "texto_guardar": "Guardar", "volver": "usuarios:gestion", "volver_url": volver_url},
     )
 
 
 @rol_requerido("ADMIN")
 @require_http_methods(["GET", "POST"])
 def editar(request, pk):
+    volver_url = regreso(request,"usuarios:gestion")
     usuario = get_object_or_404(Usuario, pk=pk, rol__in=["CLIENTE", "BARBERO"])
     form = UsuarioGestionForm(
         request.POST if request.method == "POST" else None, instance=usuario
     )
     if request.method == "POST" and form.is_valid() and _guardar_cuenta(form):
         messages.success(request, "Cuenta actualizada correctamente.")
-        return redirect("usuarios:gestion")
+        return redirect(volver_url)
     return render(
         request,
         "gestion/form.html",
         {
             "form": form,
             "titulo": f"Editar cuenta: {usuario.username}",
-            "volver": "usuarios:gestion",
+            "volver": "usuarios:gestion", "volver_url": volver_url,
         },
     )

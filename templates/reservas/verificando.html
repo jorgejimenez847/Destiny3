@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Comprobando pago{% endblock %}
+{% block content %}<section class="mx-auto max-w-xl rounded-2xl border border-zinc-800 bg-zinc-900 p-8">
+<h1 class="text-2xl font-bold">Comprobando tu pago</h1><p class="mt-3 text-zinc-400" data-payment-status role="status" aria-live="polite">Estamos consultando el resultado con PayPal. No necesitas pagar otra vez.</p>
+<form data-payment-check method="post" action="{% url 'reservas:verificar' cita.pk %}" class="mt-6">{% csrf_token %}<button class="primary-action" data-payment-retry>Reintentar verificación</button></form>
+<a class="secondary-action" href="{% url 'reservas:detalle' cita.pk %}">Ver mi reserva</a>
+</section>{% endblock %}

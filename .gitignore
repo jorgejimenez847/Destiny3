@@ -27,3 +27,7 @@ theme/static/css/dist/
 
 # Pruebas visuales locales
 /pruebas_visuales/
+
+# Recursos y accesos exclusivos del entorno local
+/credenciales_locales.txt
+/.revision_local/

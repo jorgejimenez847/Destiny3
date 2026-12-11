@@ -35,6 +35,7 @@ def estados_operativos_permitidos(cita, actor):
     if (
         cita.cancelacion_pendiente
         or cita.pago.estado != Pago.Estado.COMPLETADO
+        or not cita.pago.captura_para_operar
         or timezone.now() < cita.inicio
     ):
         return []
@@ -94,12 +95,20 @@ def _transicionar(cita, nuevo, motivo, actor=None):
         return
     if nuevo not in permitidas.get(cita.estado, set()):
         raise ValidationError("Esta transición de estado no está permitida.")
+    if nuevo == Cita.Estado.CONFIRMADA:
+        from operaciones.models import Llegada
+        Llegada.objects.get_or_create(cita=cita)
+        from operaciones.espera import cerrar_esperas_de_cita
+        cerrar_esperas_de_cita(cita)
     anterior = cita.estado
     cita.estado = nuevo
     cita.save(update_fields=["estado", "actualizada_en"])
     EventoCita.objects.create(
         cita=cita, anterior=anterior, nuevo=nuevo, motivo=motivo, actor=actor
     )
+    if nuevo in [Cita.Estado.CONFIRMADA, Cita.Estado.CANCELADA]:
+        from operaciones.servicios import encolar_correo
+        encolar_correo(cita, "CONFIRMACION" if nuevo == Cita.Estado.CONFIRMADA else "CANCELACION")
     if nuevo in [Cita.Estado.CANCELADA, Cita.Estado.EXPIRADA, Cita.Estado.PAGO_FALLIDO]:
         Ocupacion.objects.filter(pk=cita.ocupacion_id).update(activa=False)
 
@@ -149,6 +158,9 @@ def crear_cita(
     precio_esperado,
     *,
     duracion_esperada=None,
+    estilo_id=None,
+    cupon_codigo="",
+    descuento_esperado=None,
 ):
     if not cliente.is_active or cliente.rol != "CLIENTE":
         raise PermissionDenied
@@ -184,6 +196,18 @@ def crear_cita(
         raise ValidationError(
             "La duración cambió. Revisa nuevamente el resumen antes de reservar."
         )
+    from operaciones.servicios import resolver_cupon
+    cupon, descuento = resolver_cupon(cupon_codigo, cliente, servicio.precio, bloquear=True)
+    if descuento_esperado is not None and descuento != descuento_esperado:
+        raise ValidationError("El descuento cambió. Revisa nuevamente el resumen.")
+    estilo = None
+    if estilo_id:
+        if not servicio.admite_estilo:
+            raise ValidationError("Este servicio no admite un estilo de corte.")
+        from operaciones.models import Estilo
+        estilo = Estilo.objects.filter(pk=estilo_id, activo=True).first()
+        if estilo is None:
+            raise ValidationError("El estilo seleccionado ya no está disponible.")
     fin = inicio + timedelta(minutes=servicio.duracion_minutos)
     ocupacion = Ocupacion.objects.create(
         barbero=barbero,
@@ -198,17 +222,25 @@ def crear_cita(
         servicio=servicio,
         ocupacion=ocupacion,
         solicitud_id=solicitud_id,
+        estilo=estilo,
+        estilo_nombre=estilo.nombre if estilo else "",
+        estilo_foto=estilo.foto.name if estilo else "",
         cliente_nombre=cliente.get_full_name().strip() or cliente.username,
         servicio_nombre=servicio.nombre,
         barbero_nombre=str(barbero),
         inicio=inicio,
         fin=fin,
         duracion_minutos=servicio.duracion_minutos,
-        precio=servicio.precio,
+        precio=servicio.precio - descuento,
+        precio_original=servicio.precio,
+        descuento=descuento,
         expira_en=min(
             timezone.now() + timedelta(minutes=settings.RETENCION_MINUTOS), inicio
         ),
     )
+    if cupon:
+        from operaciones.models import AplicacionCupon
+        AplicacionCupon.objects.create(cupon=cupon, cita=cita, cliente=cliente, descuento=descuento)
     Pago.objects.create(cita=cita)
     EventoCita.objects.create(
         cita=cita,
@@ -247,7 +279,7 @@ def cancelar_cita(cita_id, actor, motivo=None):
                 )
             if (
                 pago.estado != Pago.Estado.COMPLETADO
-                or not pago.captura_verificada
+                or not pago.captura_para_operar
                 or pago.reembolso_id
                 or pago.reembolso_iniciado_en is not None
                 or (pago.procesando_hasta and pago.procesando_hasta > ahora)
@@ -257,8 +289,9 @@ def cancelar_cita(cita_id, actor, motivo=None):
                     "El pago necesita revisión antes de solicitar la cancelación."
                 )
             try:
-                PayPalClient._id(pago.orden_id)
-                PayPalClient._id(pago.captura_id)
+                if not cita.es_local:
+                    PayPalClient._id(pago.orden_id)
+                    PayPalClient._id(pago.captura_id)
             except PayPalError:
                 raise ValidationError(
                     "La referencia del pago necesita revisión."
@@ -333,10 +366,14 @@ def cambiar_estado_operativo(cita_id, nuevo, actor):
     if (
         cita.cancelacion_pendiente
         or pago.estado != Pago.Estado.COMPLETADO
+        or not pago.captura_para_operar
         or timezone.now() < cita.inicio
     ):
         raise ValidationError("La cita debe estar pagada y haber llegado a su hora.")
     _transicionar(cita, nuevo, "Actualización del estado de atención.", actor)
+    if nuevo == Cita.Estado.COMPLETADA:
+        from operaciones.servicios import generar_comision
+        generar_comision(cita)
     return cita
 
 
@@ -356,6 +393,8 @@ def preparar_orden(cita_id, actor):
         cita, pago = _bloquear(cita_id)
         if cita.cliente_id != actor.pk or actor.rol != "CLIENTE":
             raise PermissionDenied
+        if cita.es_local:
+            raise ValidationError("Esta reserva no permite abrir otra orden de pago.")
         _expirar(cita, pago)
         if cita.estado != PENDIENTE or cita.expira_en <= timezone.now():
             raise ValidationError("Esta reserva ya no permite iniciar un pago.")
@@ -461,13 +500,16 @@ def _captura(orden):
 def procesar_pago(cita_id):
     with transaction.atomic():
         cita, pago = _bloquear(cita_id)
-        if pago.estado in [Pago.Estado.COMPLETADO, Pago.Estado.REEMBOLSADO]:
+        if pago.estado in [Pago.Estado.COMPLETADO, Pago.Estado.REEMBOLSADO, Pago.Estado.REEMBOLSO_REVISION]:
             return cita
         if pago.estado == Pago.Estado.REEMBOLSO_PENDIENTE:
             reembolsar = True
         else:
             reembolsar = False
         if pago.procesando_hasta and pago.procesando_hasta > timezone.now():
+            return cita
+        if cita.es_local and not reembolsar:
+            _expirar(cita, pago)
             return cita
         if not pago.orden_id and not reembolsar:
             return cita
@@ -513,6 +555,7 @@ def procesar_pago(cita_id):
                 Pago.Estado.COMPLETADO,
                 Pago.Estado.REEMBOLSADO,
                 Pago.Estado.REEMBOLSO_PENDIENTE,
+                Pago.Estado.REEMBOLSO_REVISION,
             ]:
                 return cita
             if not exc.recuperable and (
@@ -538,6 +581,7 @@ def procesar_pago(cita_id):
                 Pago.Estado.COMPLETADO,
                 Pago.Estado.REEMBOLSADO,
                 Pago.Estado.REEMBOLSO_PENDIENTE,
+                Pago.Estado.REEMBOLSO_REVISION,
             ]:
                 return cita
             _revision(
@@ -555,6 +599,7 @@ def _aplicar_resultado(cita_id, orden):
             Pago.Estado.COMPLETADO,
             Pago.Estado.REEMBOLSADO,
             Pago.Estado.REEMBOLSO_PENDIENTE,
+            Pago.Estado.REEMBOLSO_REVISION,
         ]:
             return cita
         captura = _captura(orden)
@@ -673,7 +718,7 @@ def _datos_reembolso(resultado, pago):
 
 
 @transaction.atomic
-def _guardar_reembolso(cita_id, intento, datos, error):
+def _guardar_reembolso(cita_id, intento, datos, error, en_revision=False):
     cita, pago = _bloquear(cita_id)
     if (
         pago.estado != Pago.Estado.REEMBOLSO_PENDIENTE
@@ -684,6 +729,9 @@ def _guardar_reembolso(cita_id, intento, datos, error):
     pago.procesando_hasta = None
     pago.proxima_revision = timezone.now() + timedelta(seconds=30)
     pago.detalle = error
+    if en_revision and not datos:
+        pago.estado = Pago.Estado.REEMBOLSO_REVISION
+        pago.proxima_revision = None
     if datos:
         pago.reembolso_id, pago.reembolso_estado = datos
         if pago.reembolso_estado == "COMPLETED":
@@ -711,6 +759,9 @@ def _guardar_reembolso(cita_id, intento, datos, error):
                     motivo=pago.detalle,
                 )
             return cita
+        if pago.reembolso_estado in ("FAILED", "CANCELLED"):
+            pago.estado = Pago.Estado.REEMBOLSO_REVISION
+            pago.proxima_revision = None
         pago.detalle = (
             "PayPal está procesando el reembolso."
             if pago.reembolso_estado == "PENDING"
@@ -724,39 +775,52 @@ def _guardar_reembolso(cita_id, intento, datos, error):
     return cita
 
 
-def _reembolsar(cita_id):
+def _reembolsar(cita_id, *, solo_consulta=False, actor=None):
     with transaction.atomic():
         cita, pago = _bloquear(cita_id)
-        if pago.estado != Pago.Estado.REEMBOLSO_PENDIENTE or (
+        estados = [Pago.Estado.REEMBOLSO_PENDIENTE]
+        if solo_consulta:
+            estados.append(Pago.Estado.REEMBOLSO_REVISION)
+        if pago.estado not in estados or (
             pago.procesando_hasta and pago.procesando_hasta > timezone.now()
         ):
             return cita
+        en_revision = pago.estado == Pago.Estado.REEMBOLSO_REVISION
+        if solo_consulta:
+            EventoCita.objects.create(cita=cita, anterior=cita.estado, nuevo=cita.estado,
+                actor=actor, motivo="Consulta administrativa del resultado del reembolso.")
+            pago.estado = Pago.Estado.REEMBOLSO_PENDIENTE
         reintento = pago.reembolso_iniciado_en is not None
         intento = timezone.now() + timedelta(seconds=120)
         pago.procesando_hasta = intento
         pago.reembolso_iniciado_en = pago.reembolso_iniciado_en or timezone.now()
         pago.save()
     datos = None
-    error = "No se pudo confirmar el reembolso. Lo volveremos a comprobar."
+    error = "El reembolso necesita revisión. No se pudo consultar PayPal." if en_revision else "No se pudo confirmar el reembolso. Lo volveremos a comprobar."
     try:
+        if cita.es_local:
+            from operaciones.local import reembolso_local
+            datos = reembolso_local(cita, pago)
+            return _guardar_reembolso(cita_id, intento, datos, error)
         api = PayPalClient()
         if pago.reembolso_id:
             resultado = api.consultar_reembolso(pago.reembolso_id)
         else:
             resultado = api.buscar_reembolso(pago) if reintento else None
-            if resultado is None:
+            if resultado is None and not solo_consulta:
                 resultado = api.reembolsar(pago)
         datos = _datos_reembolso(resultado, pago)
     except PayPalError:
         pass
     try:
-        return _guardar_reembolso(cita_id, intento, datos, error)
+        return _guardar_reembolso(cita_id, intento, datos, error, en_revision=en_revision)
     except IntegrityError:
         return _guardar_reembolso(
             cita_id,
             intento,
             None,
             "La referencia del reembolso necesita revisión. La cancelación sigue pendiente.",
+            en_revision=en_revision,
         )
 
 
@@ -769,6 +833,7 @@ def ejecutar_ciclo():
             Pago.Estado.COMPLETADO,
             Pago.Estado.REEMBOLSADO,
             Pago.Estado.FALLIDO,
+            Pago.Estado.REEMBOLSO_REVISION,
             Pago.Estado.CERRADO,
         ]
     )
@@ -780,3 +845,12 @@ def ejecutar_ciclo():
         procesar_pago(pk)
     registrar_latido()
     return total
+
+
+def reconciliar_reembolso(cita_id, actor):
+    if not actor.is_authenticated or not actor.is_active or actor.rol != "ADMIN":
+        raise PermissionDenied
+    cita = Cita.objects.select_related("pago").get(pk=cita_id)
+    if cita.pago.estado != Pago.Estado.REEMBOLSO_REVISION:
+        raise ValidationError("Este reembolso no necesita una consulta administrativa.")
+    return _reembolsar(cita_id, solo_consulta=True, actor=actor)

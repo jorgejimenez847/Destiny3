@@ -1,0 +1,5 @@
+{% if pagina.has_other_pages %}<nav class="mt-4 flex flex-wrap gap-4 items-center text-sm" aria-label="{{ etiqueta }}">
+{% if pagina.has_previous %}<a class="text-amber-400" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}{{ campo }}={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+<span class="text-zinc-400">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }} ({{ pagina.paginator.count }} registros)</span>
+{% if pagina.has_next %}<a class="text-amber-400" href="?{{ parametros }}{% if parametros %}&amp;{% endif %}{{ campo }}={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+</nav>{% endif %}

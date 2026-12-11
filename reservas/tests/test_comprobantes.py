@@ -59,7 +59,7 @@ class ComprobanteTests(ReservaTestCase):
         self.assertEqual(len(lector.pages), 1)
         self.assertNotIn("Comprobante de reserva. No es una factura fiscal.", texto)
         for valor in (
-            "DESTINY 3", "Comprobante de reserva", cita.numero_comprobante,
+            "THIRD CUT", "Comprobante de reserva", cita.numero_comprobante,
             "Ana María Pérez", cita.servicio_nombre, cita.barbero_nombre,
             "07/01/2030", "09:00 - 09:30", "30 minutos", "USD 8.00",
             "Confirmado", "CAPTURA-TEST", "Fecha de emisión",

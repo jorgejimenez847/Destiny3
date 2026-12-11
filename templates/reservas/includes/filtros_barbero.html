@@ -1,0 +1,7 @@
+<form data-agenda-filters method="get" class="agenda-filters mb-6 rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
+<input type="hidden" name="seccion" value="{{ seccion }}">
+{% if filtros.non_field_errors %}<div role="alert" class="mb-4 text-amber-300">{{ filtros.non_field_errors }}</div>{% endif %}
+<fieldset class="mb-5"><legend class="text-sm font-semibold mb-3">{{ filtros.periodo.label }}</legend><div class="periodo-selector">{{ filtros.periodo }}</div>{{ filtros.periodo.errors }}</fieldset>
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for field in filtros %}{% if field.name != 'periodo' %}<div><label class="block text-sm mb-2 text-zinc-300" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p role="alert" class="text-amber-300 text-sm mt-1">{{ error }}</p>{% endfor %}</div>{% endif %}{% endfor %}</div>
+<datalist id="clientes-agenda">{% for nombre in clientes_sugeridos %}<option value="{{ nombre }}"></option>{% endfor %}</datalist>
+<div class="flex flex-wrap items-center gap-4 mt-5"><button class="rounded-lg bg-amber-500 px-4 py-2 font-semibold text-zinc-950">Aplicar filtros</button><a class="text-sm text-amber-400 underline" href="?seccion={{ seccion }}">Limpiar filtros</a></div></form>

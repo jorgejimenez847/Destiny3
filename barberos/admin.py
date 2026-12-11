@@ -1,9 +1,11 @@
 from django.contrib import admin
 from usuarios.permisos import es_administrador
 from .models import PerfilBarbero
+from .forms import PerfilForm
 
 @admin.register(PerfilBarbero)
 class PerfilBarberoAdmin(admin.ModelAdmin):
+    form = PerfilForm
     list_display = ["usuario", "especialidad", "activo"]
     list_filter = ["activo", "servicios"]
     search_fields = ["usuario__username", "usuario__first_name", "especialidad"]

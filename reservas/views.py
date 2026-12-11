@@ -6,11 +6,14 @@ from django.core import signing
 from django.core.paginator import Paginator
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.cache import never_cache
 from django.utils.dateparse import parse_datetime
+from django.utils import timezone
+from django.urls import reverse
+from urllib.parse import urlencode
 from barberos.disponibilidad import validar_intervalo
 from barberos.models import PerfilBarbero
 from servicios.models import Servicio
@@ -28,9 +31,14 @@ from .servicios import (
 SALT = "reservas.seleccion"
 
 
-def _propia(request, pk):
+def _propia(request, pk, *, historial=False):
+    consulta = Cita.objects.select_related(
+        "pago", "ocupacion", "cancelacion", "llegada", "resena"
+    )
+    if historial:
+        consulta = consulta.prefetch_related("eventos__actor")
     return get_object_or_404(
-        Cita.objects.select_related("pago", "ocupacion", "cancelacion").prefetch_related("eventos"),
+        consulta,
         pk=pk,
         cliente=request.user,
     )
@@ -44,8 +52,17 @@ def lista(request):
         .select_related("pago", "ocupacion", "cancelacion")
         .prefetch_related("eventos")
     )
+    from django.db.models import Q
+    vista = request.GET.get("vista", "todas")
+    futuras = Q(estado__in=["PENDIENTE", "CONFIRMADA", "EN_ATENCION"], fin__gt=timezone.now())
+    if vista == "proximas":
+        consulta = consulta.filter(futuras).order_by("inicio")
+    elif vista == "historial":
+        consulta = consulta.exclude(futuras)
+    else:
+        vista = "todas"
     pagina = Paginator(consulta, 20).get_page(request.GET.get("pagina"))
-    return render(request, "reservas/lista.html", {"citas": pagina, "pagina": pagina})
+    return render(request, "reservas/lista.html", {"citas": pagina, "pagina": pagina, "vista": vista})
 
 
 @rol_requerido("CLIENTE")
@@ -60,13 +77,46 @@ def resumen(request):
         PerfilBarbero.objects.select_related("usuario"), pk=form.cleaned_data["barbero"]
     )
     inicio = form.cleaned_data["inicio"]
+    retorno = (
+        reverse("barberos:disponibilidad")
+        + "?"
+        + urlencode(
+            {
+                "servicio": servicio.pk,
+                "barbero": barbero.pk,
+                "fecha": timezone.localtime(inicio).date().isoformat(),
+                "estilo": form.cleaned_data.get("estilo") or "",
+                "cupon": form.cleaned_data.get("cupon") or "",
+            }
+        )
+    )
     fin = inicio + timedelta(minutes=servicio.duracion_minutos)
     expirar_retenciones(barbero.pk)
     try:
         validar_intervalo(barbero, servicio, inicio, fin)
     except ValidationError as exc:
         messages.error(request, "; ".join(exc.messages))
-        return redirect("barberos:disponibilidad")
+        return redirect(retorno)
+    from operaciones.models import Estilo
+
+    estilo = Estilo.objects.filter(
+        pk=form.cleaned_data.get("estilo"), activo=True
+    ).first()
+    if estilo and not servicio.admite_estilo:
+        messages.error(request, "Este servicio no admite un estilo de corte.")
+        return redirect(retorno)
+    if form.cleaned_data.get("estilo") and estilo is None:
+        messages.error(request, "El estilo seleccionado ya no está disponible.")
+        return redirect(retorno)
+    from operaciones.servicios import resolver_cupon
+
+    try:
+        cupon, descuento = resolver_cupon(
+            form.cleaned_data.get("cupon"), request.user, servicio.precio
+        )
+    except ValidationError as exc:
+        messages.error(request, "; ".join(exc.messages))
+        return redirect(retorno)
     seleccion = signing.dumps(
         {
             "cliente": request.user.pk,
@@ -76,6 +126,9 @@ def resumen(request):
             "precio": str(servicio.precio),
             "duracion": servicio.duracion_minutos,
             "solicitud": str(uuid.uuid4()),
+            "estilo": form.cleaned_data.get("estilo"),
+            "cupon": cupon.codigo if cupon else "",
+            "descuento": str(descuento),
         },
         salt=SALT,
     )
@@ -84,6 +137,10 @@ def resumen(request):
         "reservas/resumen.html",
         {
             "servicio": servicio,
+            "estilo": estilo,
+            "descuento": descuento,
+            "precio_final": servicio.precio - descuento,
+            "consulta_url": retorno,
             "barbero": barbero,
             "inicio": inicio,
             "fin": fin,
@@ -110,6 +167,9 @@ def confirmar(request):
             uuid.UUID(datos["solicitud"]),
             Decimal(datos["precio"]),
             duracion_esperada=datos["duracion"],
+            estilo_id=datos.get("estilo"),
+            cupon_codigo=datos.get("cupon", ""),
+            descuento_esperado=Decimal(datos.get("descuento", "0")),
         )
     except (signing.BadSignature, KeyError, ValueError, TypeError):
         messages.error(
@@ -142,7 +202,7 @@ def confirmar(request):
 def detalle(request, pk):
     cita = _propia(request, pk)
     expirar_retenciones(cita.barbero_id)
-    cita.refresh_from_db()
+    cita = _propia(request, pk, historial=True)
     return render(request, "reservas/detalle.html", {"cita": cita, "pago": cita.pago})
 
 
@@ -157,6 +217,7 @@ def pagar(request, pk):
         return redirect("reservas:detalle", pk=pk)
 
 
+@never_cache
 @rol_requerido("CLIENTE")
 @require_GET
 def retorno(request, pk):
@@ -165,11 +226,7 @@ def retorno(request, pk):
         return HttpResponseBadRequest(
             "La referencia de PayPal no coincide con esta reserva."
         )
-    messages.info(
-        request,
-        "La aprobación se comprobará en el servidor. Puedes verificar el pago ahora.",
-    )
-    return redirect("reservas:detalle", pk=pk)
+    return render(request, "reservas/verificando.html", {"cita": cita})
 
 
 @rol_requerido("CLIENTE")
@@ -177,6 +234,10 @@ def retorno(request, pk):
 def verificar(request, pk):
     _propia(request, pk)
     procesar_pago(pk)
+    if request.headers.get("Accept") == "application/json":
+        cita = _propia(request, pk)
+        return JsonResponse({"pendiente": cita.estado == Cita.Estado.PENDIENTE and cita.pago.estado in ("CREADO", "CREANDO", "VERIFICANDO", "NUEVO"),
+            "url": reverse("reservas:detalle", args=[pk]), "estado": cita.estado_cliente})
     return redirect("reservas:detalle", pk=pk)
 
 

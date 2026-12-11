@@ -1,6 +1,6 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm, SetPasswordForm
 
 from barberos.forms import EstiloForm
 from .models import Usuario
@@ -8,7 +8,46 @@ from .models import Usuario
 User = get_user_model()
 
 
-class RegistroForm(UserCreationForm):
+class RedaccionCuentaMixin:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth.password_validation import (
+            get_default_password_validators,
+        )
+        from django.utils.html import format_html, format_html_join
+
+        if "telefono" in self.fields:
+            self.fields["telefono"].label = "Teléfono"
+        campo_password = "password1" if "password1" in self.fields else "new_password1"
+        campo_confirmacion = (
+            "password2" if "password2" in self.fields else "new_password2"
+        )
+        if campo_password in self.fields:
+            ayudas = []
+            for validator in get_default_password_validators():
+                texto = validator.get_help_text()
+                for original, nuevo in (
+                    ("Su contraseña", "Tu contraseña"),
+                    (" su otra información personal", " tus otros datos personales"),
+                    (" su ", " tu "),
+                    (" sus ", " tus "),
+                    ("introduzca", "introduce"),
+                ):
+                    texto = texto.replace(original, nuevo)
+                ayudas.append((texto,))
+            self.fields[campo_password].help_text = (
+                format_html("<ul>{}</ul>", format_html_join("", "<li>{}</li>", ayudas))
+                if ayudas
+                else ""
+            )
+        if campo_confirmacion in self.fields:
+            self.fields[campo_confirmacion].label = "Confirmar contraseña"
+            self.fields[campo_confirmacion].help_text = (
+                "Repite la contraseña para confirmarla."
+            )
+
+
+class RegistroForm(RedaccionCuentaMixin, UserCreationForm):
     email = forms.EmailField(label="Correo electrónico", required=True)
 
     class Meta:
@@ -30,6 +69,10 @@ class RegistroForm(UserCreationForm):
         return user
 
 
+class NuevaContrasenaForm(RedaccionCuentaMixin, SetPasswordForm):
+    pass
+
+
 class LoginForm(AuthenticationForm):
     pass
 
@@ -46,7 +89,7 @@ class CorreoUnicoMixin:
         return email
 
 
-class AltaUsuarioForm(EstiloForm, CorreoUnicoMixin, UserCreationForm):
+class AltaUsuarioForm(RedaccionCuentaMixin, EstiloForm, CorreoUnicoMixin, UserCreationForm):
     email = forms.EmailField(label="Correo electrónico")
     rol = forms.ChoiceField(choices=[("CLIENTE", "Cliente"), ("BARBERO", "Barbero")])
 
@@ -68,7 +111,7 @@ class UsuarioGestionForm(EstiloForm, CorreoUnicoMixin, forms.ModelForm):
             "telefono",
             "is_active",
         ]
-        labels = {"is_active": "Cuenta activa"}
+        labels = {"is_active": "Cuenta activa", "telefono": "Teléfono"}
 
 
 class FiltroUsuariosForm(EstiloForm, forms.Form):

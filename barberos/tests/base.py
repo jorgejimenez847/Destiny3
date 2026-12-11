@@ -17,7 +17,7 @@ class AgendaTestCase(TestCase):
         cls.otro_usuario = Usuario.objects.create_user(username="otro", rol="BARBERO")
         cls.barbero = PerfilBarbero.objects.create(usuario=cls.usuario, especialidad="Cortes")
         cls.otro = PerfilBarbero.objects.create(usuario=cls.otro_usuario, especialidad="Barba")
-        cls.servicio = Servicio.objects.create(nombre="Corte", precio="8.00", duracion_minutos=30)
+        cls.servicio = Servicio.objects.create(nombre="Corte", precio="8.00", duracion_minutos=30, admite_estilo=True)
         cls.barbero.servicios.add(cls.servicio)
         cls.otro.servicios.add(cls.servicio)
 

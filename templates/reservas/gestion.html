@@ -4,5 +4,7 @@
 <a class="text-sm text-amber-400 underline" href="{% url 'usuarios:panel_admin' %}">Volver al panel</a>
 <h1 class="mb-2 mt-4 text-3xl font-bold">Reservas</h1>
 <p class="mb-6 text-zinc-400">Consulta las citas y gestiona sus estados de atención.</p>
+{% if filtros.cleaned_data.cliente %}<p class="mb-5 text-sm text-amber-400">Cliente: {{ filtros.cleaned_data.cliente }}</p>{% endif %}
 {% include "reservas/includes/agenda.html" %}
+<section id="reporte" class="mt-6 rounded-xl border border-zinc-800 p-5 flex flex-wrap items-center justify-between gap-4"><div><h2 class="font-semibold">Reporte de estas reservas</h2><p class="text-sm text-zinc-400 mt-2">Incluye todos los resultados de los filtros aplicados, no solo esta página.</p></div>{% if filtros.is_valid %}<a class="admin-action" data-full-nav href="{% url 'operaciones:reporte' %}?{{ parametros }}">Descargar reporte PDF</a>{% else %}<p class="text-sm text-amber-300">Corrige los filtros antes de exportar.</p>{% endif %}</section>
 {% endblock %}

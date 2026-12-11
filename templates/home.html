@@ -1,7 +1,6 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load static %}
 {% block title %}Inicio{% endblock %}
 {% block content %}
-<h1 class="text-3xl font-bold">Bienvenido a la barbería</h1>
-<p class="mt-3 max-w-2xl text-zinc-400">Encuentra el servicio y el barbero que buscas. Consulta horarios reales según su jornada, descansos y disponibilidad.</p>
-<a href="{% url 'barberos:disponibilidad' %}" class="mt-6 inline-block rounded-lg bg-amber-500 px-5 py-3 font-semibold text-zinc-950 hover:bg-amber-400">Consultar disponibilidad</a>
+<section class="hero"><div><p class="eyebrow">Third Cut, Barbería</p><div class="hero-title"><div class="barber-pole" aria-hidden="true"></div><h1>¿Qué corte tienes en mente?</h1></div><p>Elige tu servicio, encuentra a tu barbero y reserva un horario que te venga bien. Aquí puedes organizar tu próxima visita y consultar tus citas.</p><a class="primary-action" href="{% url 'barberos:disponibilidad' %}">Consultar disponibilidad</a><a class="secondary-action" href="{% url 'servicios:lista' %}">Ver servicios →</a></div><div class="hero-art"><img src="{% static 'thirdcut/logo-512.png' %}" alt="Third Cut, símbolo de tijeras y número tres" width="330" height="330"></div></section>
+<section class="feature-grid" aria-label="Organiza tu visita"><article><span class="eyebrow">01 / Servicio</span><h2>Encuentra el servicio que buscas</h2><p>Consulta las opciones, su duración y el precio antes de reservar.</p></article><article><span class="eyebrow">02 / Agenda</span><h2>Reserva con tu barbero favorito</h2><p>Elige entre los horarios disponibles según el servicio y la jornada de cada barbero.</p></article><article><span class="eyebrow">03 / Tu reserva</span><h2>Revisa todos los detalles</h2><p>Completa el pago con PayPal y accede a tu comprobante desde Mis reservas.</p></article></section>
 {% endblock %}

@@ -5,29 +5,18 @@
   <div><p class="text-sm text-amber-400">Mi cuenta</p><h1 class="text-3xl font-bold mt-1">Mis reservas</h1></div>
   <a class="rounded-lg bg-amber-500 px-4 py-3 font-semibold text-zinc-950" href="{% url 'barberos:disponibilidad' %}">Elegir un horario</a>
 </div>
-<div class="grid gap-4 md:grid-cols-2">
+<nav class="flex flex-wrap gap-4 text-sm mb-6" aria-label="Filtrar reservas"><a class="text-amber-400" href="?vista=todas" {% if vista == "todas" %}aria-current="page"{% endif %}>Todas</a><a class="text-amber-400" href="?vista=proximas" {% if vista == "proximas" %}aria-current="page"{% endif %}>Próximas</a><a class="text-amber-400" href="?vista=historial" {% if vista == "historial" %}aria-current="page"{% endif %}>Historial</a></nav><div class="grid gap-4 md:grid-cols-2">
 {% for cita in citas %}
-  <article class="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
-    <p class="text-sm text-amber-400">{% if cita.cancelacion_pendiente %}Cancelación en proceso{% else %}{{ cita.get_estado_display }}{% endif %}</p>
-    <h2 class="text-xl font-semibold mt-2">{{ cita.servicio_nombre }}</h2>
-    <p class="mt-2 text-zinc-400">{{ cita.barbero_nombre }} · {{ cita.inicio|date:"d/m/Y" }} · {{ cita.inicio|date:"H:i" }}–{{ cita.fin|date:"H:i" }}</p>
-    <p class="mt-2 text-zinc-400">USD {{ cita.precio|floatformat:2 }}</p>
-    <div class="mt-4 flex flex-wrap items-center gap-4">
-      <a class="text-amber-400 underline" href="{% url 'reservas:detalle' cita.pk %}">Ver reserva y pago</a>
-      {% if cita.comprobante_disponible %}
-      <a class="rounded-lg border border-amber-500 px-4 py-2 text-amber-400 hover:bg-zinc-800" href="{% url 'reservas:comprobante' cita.pk %}">Descargar comprobante</a>
-      {% endif %}
-    </div>
-  </article>
+  {% include "reservas/includes/tarjeta_cliente.html" %}
 {% empty %}
-  <p class="rounded-xl border border-zinc-800 p-6 text-zinc-400">Todavía no tienes reservas. Elige un servicio y consulta sus horarios disponibles.</p>
+  <p class="rounded-xl border border-zinc-800 p-6 text-zinc-400">{% if vista == "todas" %}Todavía no tienes reservas. Elige un servicio y consulta sus horarios disponibles.{% else %}No hay reservas en esta sección. Puedes consultar las demás o elegir un nuevo horario.{% endif %}</p>
 {% endfor %}
 </div>
 {% if pagina.has_other_pages %}
 <nav aria-label="Páginas de reservas" class="mt-6 flex flex-wrap items-center gap-4 text-sm">
-  {% if pagina.has_previous %}<a class="text-amber-400 underline" href="?pagina={{ pagina.previous_page_number }}">Más recientes</a>{% endif %}
+  {% if pagina.has_previous %}<a class="text-amber-400 underline" href="?vista={{ vista }}&amp;pagina={{ pagina.previous_page_number }}">Más recientes</a>{% endif %}
   <span class="text-zinc-400">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-  {% if pagina.has_next %}<a class="text-amber-400 underline" href="?pagina={{ pagina.next_page_number }}">Reservas anteriores</a>{% endif %}
+  {% if pagina.has_next %}<a class="text-amber-400 underline" href="?vista={{ vista }}&amp;pagina={{ pagina.next_page_number }}">Reservas anteriores</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

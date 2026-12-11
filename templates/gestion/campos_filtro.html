@@ -1,0 +1,2 @@
+{% if filtros.non_field_errors %}<div class="text-amber-300 mb-4" role="alert">{{ filtros.non_field_errors }}</div>{% endif %}
+<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{% for f in filtros %}<div class="min-w-0"><label class="block text-sm mb-2" for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}{% for error in f.errors %}<p class="text-sm text-amber-300 mt-2" role="alert">{{ error }}</p>{% endfor %}</div>{% endfor %}</div>

@@ -1,35 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Consultar disponibilidad{% endblock %}
-{% block content %}
-<div class="mb-8"><p class="text-sm text-amber-400">Horarios calculados en tiempo real</p><h1 class="text-3xl font-bold mt-1">Encuentra tu próximo horario</h1><p class="mt-3 text-zinc-400">Elige un servicio, su barbero y una fecha. Consideramos duración, descansos, ausencias e intervalos ocupados.</p></div>
-{% if not hay_servicios or not hay_barberos %}<div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 mb-6 text-zinc-300">Todavía no hay servicios o barberos activos. El administrador debe configurar el catálogo y los perfiles.</div>{% endif %}
-<form method="get" class="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
+{% block content %}{% include "reservas/includes/pasos.html" with paso=1 %}
+<div class="mb-8"><h1 class="text-3xl font-bold">Consulta los horarios disponibles</h1><p class="mt-3 text-zinc-400">Elige un servicio, un barbero y la fecha de tu visita.</p></div>
+{% if not hay_servicios or not hay_barberos %}<div class="rounded-xl border border-zinc-800 bg-zinc-900 p-6 mb-6 text-zinc-300">Por el momento no hay horarios para consultar. Vuelve a intentarlo más tarde.</div>{% endif %}
+<form data-booking-wizard method="get" class="rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
 {% if form.non_field_errors %}<div role="alert" class="text-amber-300 mb-4">{{ form.non_field_errors }}</div>{% endif %}
-<div class="grid gap-5 md:grid-cols-3">{% for field in form %}<div><label class="block text-sm mb-2" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p role="alert" class="text-sm text-amber-300 mt-2">{{ error }}</p>{% endfor %}</div>{% endfor %}</div>
-<p class="text-xs text-zinc-400 mt-4">Solo se muestran barberos que ofrecen el servicio seleccionado. Hora de Panamá. Los candidatos se separan por 15 minutos desde cada tramo libre.</p>
+<div class="grid gap-5 md:grid-cols-3">{% for field in form %}<div><label class="block text-sm mb-2" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.name == "estilo" %}<p id="estilo-ayuda" class="mt-2 text-xs text-zinc-400" aria-live="polite"></p>{% endif %}{% for error in field.errors %}<p role="alert" class="text-sm text-amber-300 mt-2">{{ error }}</p>{% endfor %}</div>{% endfor %}</div>
+
 <button class="mt-5 rounded-lg bg-amber-500 px-5 py-2 font-semibold text-zinc-950 hover:bg-amber-400">Consultar horarios</button>
 </form>
 {% if franjas != None %}
-<section class="mt-8" aria-live="polite"><div class="flex flex-wrap gap-3 justify-between items-center"><h2 class="text-xl font-semibold">{{ form.cleaned_data.barbero }} · {{ form.cleaned_data.fecha|date:"d/m/Y" }}</h2><p class="text-sm text-zinc-400">{{ form.cleaned_data.servicio.nombre }} · {{ form.cleaned_data.servicio.duracion_minutos }} minutos</p></div>
-<p class="text-sm text-zinc-400 mt-2 mb-5">{{ franjas|length }} horarios posibles. La consulta no aparta el horario. Revisa el resumen y confirma para retenerlo durante el pago.</p>
-<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{% for franja in franjas %}<div class="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-4 text-center"><p class="font-semibold text-amber-400">{{ franja.inicio|date:"H:i" }} – {{ franja.fin|date:"H:i" }}</p><p class="text-xs text-zinc-400 mt-1">Disponible</p>{% if user.is_authenticated and user.rol == 'CLIENTE' %}<a class="mt-3 inline-block text-sm text-amber-400 underline" href="{% url 'reservas:resumen' %}?servicio={{ form.cleaned_data.servicio.pk }}&amp;barbero={{ form.cleaned_data.barbero.pk }}&amp;inicio={{ franja.inicio|date:'c'|urlencode }}">Elegir horario</a>{% elif not user.is_authenticated %}<a class="mt-3 inline-block text-sm text-amber-400 underline" href="{% url 'usuarios:login' %}?next={{ request.get_full_path|urlencode }}">Inicia sesión para reservar</a>{% endif %}</div>{% empty %}<p class="col-span-full rounded-xl border border-zinc-800 bg-zinc-900 p-6 text-zinc-300">No hay horarios disponibles para esta combinación. Prueba otra fecha o barbero.</p>{% endfor %}</div>
+<section class="mt-8" aria-live="polite"><div class="flex flex-wrap gap-3 justify-between items-center"><h2 class="text-xl font-semibold">{{ form.cleaned_data.barbero }}, {{ form.cleaned_data.fecha|date:"d/m/Y" }}</h2><p class="text-sm text-zinc-400">{{ form.cleaned_data.servicio.nombre }}, {{ form.cleaned_data.servicio.duracion_minutos }} minutos</p></div>
+<p class="text-sm text-zinc-400 mt-2 mb-5">El horario se aparta al confirmar el resumen, antes del pago.</p>
+<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{% for franja in franjas %}
+<article class="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-4 text-center">
+<p class="font-semibold text-amber-400">{{ franja.inicio|date:"H:i" }} a {{ franja.fin|date:"H:i" }}</p>
+{% if user.is_authenticated and user.rol == 'CLIENTE' %}
+<a class="slot-action" href="{{ franja.url_resumen }}">Elegir horario</a>
+{% elif not user.is_authenticated %}
+<a class="slot-action" data-auth-required data-resumen="{{ franja.url_resumen }}" href="{% url 'usuarios:login' %}?next={{ franja.url_resumen|urlencode }}">Elegir horario</a>
+{% endif %}
+</article>{% empty %}<p class="col-span-full rounded-xl border border-zinc-800 bg-zinc-900 p-6 text-zinc-300">No hay horarios disponibles. Prueba otra fecha o barbero.</p>{% endfor %}</div>
 </section>
-{% else %}<p class="mt-8 text-zinc-400">Completa los tres campos para ver los horarios disponibles.</p>{% endif %}
+{% endif %}
 {{ opciones_barberos|json_script:"opciones-barberos" }}
-<script>
-(() => {
-  const datos = JSON.parse(document.getElementById('opciones-barberos').textContent);
-  const servicio = document.getElementById('id_servicio');
-  const barbero = document.getElementById('id_barbero');
-  function filtrar() {
-    const anterior = barbero.value;
-    barbero.replaceChildren(new Option('Selecciona un barbero', ''));
-    datos.filter(p => !servicio.value || p.servicios.includes(Number(servicio.value))).forEach(p => {
-      barbero.add(new Option(p.nombre, p.id, false, String(p.id) === anterior));
-    });
-  }
-  servicio.addEventListener('change', filtrar);
-  filtrar();
-})();
-</script>
+{{ opciones_servicios|json_script:"opciones-servicios" }}
+{% if not user.is_authenticated %}
+<dialog id="reserva-acceso" class="access-dialog" aria-labelledby="reserva-acceso-titulo" aria-describedby="reserva-acceso-texto">
+<button type="button" class="dialog-close" data-close-dialog aria-label="Cerrar">×</button>
+<h2 id="reserva-acceso-titulo">Continúa con tu cuenta</h2>
+<p id="reserva-acceso-texto">Inicia sesión o crea una cuenta para revisar y confirmar tu reserva. El horario todavía no está apartado.</p>
+<div class="dialog-actions"><a class="primary-action" data-login href="{% url 'usuarios:login' %}">Iniciar sesión</a><a class="secondary-action" data-register href="{% url 'usuarios:registro' %}">Crear cuenta</a></div>
+<button type="button" class="dialog-explore" data-close-dialog>Seguir explorando</button>
+</dialog>
+{% endif %}
 {% endblock %}

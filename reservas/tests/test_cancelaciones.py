@@ -251,6 +251,7 @@ class CancelacionPagadaTests(ReservaTestCase):
         ]
         self.solicitar(cita, self.reembolso("PENDING"))
         for resultado in resultados:
+            Pago.objects.filter(cita=cita).update(estado="REEMBOLSO_PENDIENTE", reembolso_estado="PENDING", procesando_hasta=None)
             with self.subTest(resultado=resultado), patch(
                 "reservas.servicios.PayPalClient"
             ) as factory:
@@ -259,7 +260,10 @@ class CancelacionPagadaTests(ReservaTestCase):
                 procesar_pago(cita.pk)
             cita.refresh_from_db()
             self.assertEqual(cita.estado, "CONFIRMADA")
-            self.assertEqual(cita.pago.estado, "REEMBOLSO_PENDIENTE")
+            definitivo = isinstance(resultado, dict) and resultado.get("status") in ("FAILED", "CANCELLED")
+            self.assertEqual(cita.pago.estado, "REEMBOLSO_REVISION" if definitivo else "REEMBOLSO_PENDIENTE")
+            if definitivo:
+                self.assertIsNone(cita.pago.proxima_revision)
             self.assertTrue(cita.ocupacion.activa)
             self.assertIsNone(cita.cancelacion.finalizada_en)
 

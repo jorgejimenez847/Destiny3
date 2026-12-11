@@ -18,6 +18,7 @@ class Cita(models.Model):
         NO_ASISTIO = "NO_ASISTIO", "No asistió"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    es_local = models.BooleanField(default=False, editable=False)
     solicitud_id = models.UUIDField(unique=True, default=uuid.uuid4, editable=False)
     cliente = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="citas"
@@ -27,12 +28,17 @@ class Cita(models.Model):
     ocupacion = models.OneToOneField(
         "barberos.Ocupacion", on_delete=models.PROTECT, related_name="cita"
     )
+    estilo = models.ForeignKey("operaciones.Estilo", null=True, blank=True, on_delete=models.PROTECT)
+    estilo_nombre = models.CharField(max_length=100, blank=True)
+    estilo_foto = models.CharField(max_length=200, blank=True)
     cliente_nombre = models.CharField(max_length=301, default="", editable=False)
     servicio_nombre = models.CharField(max_length=100)
     barbero_nombre = models.CharField(max_length=300)
     inicio = models.DateTimeField()
     fin = models.DateTimeField()
     duracion_minutos = models.PositiveIntegerField()
+    precio_original = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True, editable=False)
+    descuento = models.DecimalField(max_digits=8, decimal_places=2, default=0, editable=False)
     precio = models.DecimalField(max_digits=8, decimal_places=2)
     moneda = models.CharField(max_length=3, default="USD", editable=False)
     estado = models.CharField(
@@ -88,7 +94,7 @@ class Cita(models.Model):
             return (
                 self.inicio - ahora >= timedelta(hours=24)
                 and pago.estado == Pago.Estado.COMPLETADO
-                and pago.captura_verificada
+                and pago.captura_para_operar
                 and not pago.reembolso_id
                 and pago.reembolso_iniciado_en is None
                 and (not pago.procesando_hasta or pago.procesando_hasta <= ahora)
@@ -107,6 +113,37 @@ class Cita(models.Model):
                 Pago.Estado.VERIFICANDO,
             }
         )
+
+    @property
+    def estado_cliente(self):
+        try:
+            pago = self.pago
+        except Pago.DoesNotExist:
+            return self.get_estado_display()
+        if pago.estado == Pago.Estado.REEMBOLSO_REVISION:
+            return "Reembolso en revisión"
+        return "Cancelación en proceso" if self.cancelacion_pendiente else self.get_estado_display()
+
+    @property
+    def motivo_no_cancelable(self):
+        if self.puede_cancelarse:
+            return ""
+        if self.cancelacion_pendiente:
+            return "Tu solicitud ya está registrada. El horario permanece protegido hasta resolver la devolución."
+        if self.estado == self.Estado.CONFIRMADA:
+            if self.inicio - timezone.now() < timedelta(hours=24):
+                return "Puedes cancelar una reserva pagada hasta 24 horas antes de su inicio."
+            return "El pago necesita revisión antes de cancelar. Contacta con la barbería."
+        if self.estado == self.Estado.PENDIENTE:
+            return "Espera el resultado del pago antes de cancelar." if self.pago.captura_solicitada_en else "El plazo para cancelar esta reserva terminó."
+        return "Esta reserva ya no admite una cancelación."
+
+    @property
+    def estilo_imagen_url(self):
+        if self.estilo_foto:
+            from django.core.files.storage import default_storage
+            return default_storage.url(self.estilo_foto)
+        return ""
 
     @property
     def numero_comprobante(self):
@@ -130,7 +167,8 @@ class Cita(models.Model):
         except Pago.DoesNotExist:
             return False
         return bool(
-            self.estado
+            not self.es_local
+            and self.estado
             in {
                 self.Estado.CONFIRMADA,
                 self.Estado.EN_ATENCION,
@@ -147,7 +185,7 @@ class Cita(models.Model):
         )
 
     def __str__(self):
-        return f"{self.servicio_nombre} · {self.get_estado_display()}"
+        return f"{self.servicio_nombre}, {self.get_estado_display()}"
 
 
 class Pago(models.Model):
@@ -160,6 +198,7 @@ class Pago(models.Model):
         COMPLETADO = "COMPLETADO", "Pago completado"
         FALLIDO = "FALLIDO", "Pago rechazado"
         REEMBOLSO_PENDIENTE = "REEMBOLSO_PENDIENTE", "Reembolso pendiente"
+        REEMBOLSO_REVISION = "REEMBOLSO_REVISION", "Reembolso en revisión"
         REEMBOLSADO = "REEMBOLSADO", "Reembolso completado"
 
     cita = models.OneToOneField(Cita, on_delete=models.PROTECT, related_name="pago")
@@ -196,8 +235,21 @@ class Pago(models.Model):
     @property
     def captura_verificada(self):
         return bool(
+            not self.cita.es_local and
             self.orden_id
             and self.captura_id
+            and self.importe_capturado == self.cita.precio
+            and self.moneda_capturada == self.cita.moneda == "USD"
+        )
+
+    @property
+    def captura_para_operar(self):
+        if not self.cita.es_local:
+            return self.captura_verificada
+        return bool(
+            settings.DEBUG
+            and (self.orden_id or "").startswith("LOCAL-")
+            and (self.captura_id or "").startswith("LOCAL-")
             and self.importe_capturado == self.cita.precio
             and self.moneda_capturada == self.cita.moneda == "USD"
         )

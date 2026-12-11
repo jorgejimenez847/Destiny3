@@ -4,24 +4,52 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Barbería{% endblock %}</title>
+  <title>{% block title %}Inicio{% endblock %} | Third Cut</title>
   {% tailwind_css %}
+  <link rel="icon" href="{% static 'thirdcut/favicon.ico' %}">
+  <link rel="stylesheet" href="{% static 'thirdcut/site.css' %}">
+  <script src="{% static 'thirdcut/site.js' %}" defer></script>
+  <script src="{% static 'thirdcut/navigation.js' %}" defer></script>
 </head>
 <body class="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
 
-  <header class="border-b border-zinc-800">
+  <div id="content-shell" data-user="{{ user.pk|default:'anon' }}" style="display:contents">
+<header class="border-b border-zinc-800">
     <nav class="max-w-6xl mx-auto flex flex-wrap gap-4 items-center justify-between px-4 py-4">
       <div class="flex flex-wrap items-center gap-4">
-        <a href="{% url 'home' %}" class="text-xl font-bold tracking-wide">✂️ Barbería</a>
+        <a href="{% if user.is_authenticated and user.rol == 'ADMIN' %}{% url 'usuarios:panel_admin' %}{% elif user.is_authenticated and user.rol == 'BARBERO' %}{% url 'usuarios:panel_barbero' %}{% else %}{% url 'home' %}{% endif %}" class="text-xl font-bold tracking-wide"><span class="brand"><img src="{% static 'thirdcut/logo-96.png' %}" width="54" height="54" alt=""><span><strong>THIRD CUT</strong><small>BARBERÍA</small></span></span></a>
+        {% if user.is_authenticated and user.rol == 'ADMIN' %}
+        <a class="text-sm {% if request.resolver_match.view_name == 'usuarios:panel_admin' %}text-amber-400{% else %}text-zinc-300{% endif %}" href="{% url 'usuarios:panel_admin' %}" {% if request.resolver_match.view_name == 'usuarios:panel_admin' %}aria-current="page"{% endif %}>Panel</a>
+        <a class="text-sm {% if request.resolver_match.namespace == 'reservas' %}text-amber-400{% else %}text-zinc-300{% endif %}" href="{% url 'reservas:gestion' %}" {% if request.resolver_match.namespace == 'reservas' %}aria-current="page"{% endif %}>Reservas</a>
+        <a class="text-sm {% if request.resolver_match.view_name == 'usuarios:gestion' or request.resolver_match.view_name == 'usuarios:crear' or request.resolver_match.view_name == 'usuarios:editar' %}text-amber-400{% else %}text-zinc-300{% endif %}" href="{% url 'usuarios:gestion' %}">Clientes y usuarios</a>
+        <details class="admin-menu"><summary>Gestión</summary><nav aria-label="Herramientas administrativas">
+          <a href="{% url 'barberos:gestion' %}">Barberos y horarios</a>
+          <a href="{% url 'barberos:disponibilidad' %}">Consultar disponibilidad</a>
+          <a href="{% url 'servicios:gestion' %}">Servicios</a>
+          <a href="{% url 'operaciones:panel' %}?seccion=estilos">Estilos de corte</a>
+          <a href="{% url 'operaciones:panel' %}?seccion=cupones">Cupones</a>
+          <a href="{% url 'operaciones:espera' %}">Lista de espera</a>
+          <a href="{% url 'operaciones:panel' %}?seccion=inventario">Inventario</a>
+          <a href="{% url 'operaciones:panel' %}?seccion=comisiones">Comisiones y liquidaciones</a>
+          <a href="{% url 'reservas:gestion' %}#reporte">Reportes</a>
+          {% if user.is_staff %}<a href="{% url 'admin:index' %}" data-full-nav>Administrador de Django</a>{% endif %}
+        </nav></details>
+        {% elif user.is_authenticated and user.rol == 'BARBERO' %}
+        <a class="text-sm {% if seccion == 'agenda' %}text-amber-400{% else %}text-zinc-300{% endif %}" href="{% url 'usuarios:panel_barbero' %}" {% if seccion == 'agenda' %}aria-current="page"{% endif %}>Mi agenda</a>
+        <a class="text-sm {% if seccion == 'comisiones' %}text-amber-400{% else %}text-zinc-300{% endif %} hover:text-amber-400" href="{% url 'usuarios:panel_barbero' %}?seccion=comisiones" {% if seccion == 'comisiones' %}aria-current="page"{% endif %}>Mis comisiones</a>
+        <a class="text-sm {% if seccion == 'resenas' %}text-amber-400{% else %}text-zinc-300{% endif %} hover:text-amber-400" href="{% url 'usuarios:panel_barbero' %}?seccion=resenas" {% if seccion == 'resenas' %}aria-current="page"{% endif %}>Mis reseñas</a>
+        <a class="text-sm {% if request.resolver_match.namespace == 'barberos' %}text-amber-400{% else %}text-zinc-300{% endif %} hover:text-amber-400" href="{% url 'barberos:mi_perfil' %}" {% if request.resolver_match.namespace == 'barberos' %}aria-current="page"{% endif %}>Mi perfil y horario</a>
+        {% else %}
+        <a class="text-sm text-zinc-300" href="{% url 'operaciones:estilos' %}">Estilos</a>
+        <a class="text-sm text-zinc-300 hover:text-amber-400" href="{% url 'operaciones:barberos' %}">Barberos</a>
         <a href="{% url 'servicios:lista' %}" class="text-sm text-zinc-300 hover:text-amber-400">Servicios</a>
         <a href="{% url 'barberos:disponibilidad' %}" class="text-sm text-zinc-300 hover:text-amber-400">Disponibilidad</a>
+        {% endif %}
       </div>
       <div class="flex flex-wrap items-center gap-4 text-sm">
         {% if user.is_authenticated %}
-          <a href="{% url 'usuarios:redirigir_por_rol' %}" class="text-amber-400 hover:underline">Mi panel</a>
+          {% if user.rol == 'CLIENTE' %}<a href="{% url 'usuarios:redirigir_por_rol' %}" class="text-amber-400 hover:underline">Mi panel</a>{% endif %}
           {% if user.rol == 'CLIENTE' %}<a href="{% url 'reservas:lista' %}" class="hover:text-amber-400">Mis reservas</a>{% endif %}
-          {% if user.rol == 'ADMIN' %}<a href="{% url 'barberos:gestion' %}" class="hover:text-amber-400">Gestionar barberos</a>{% endif %}
-          {% if user.rol == 'BARBERO' %}<a href="{% url 'barberos:mi_perfil' %}" class="hover:text-amber-400">Mi perfil y horario</a>{% endif %}
           <span class="text-zinc-400">Hola, {{ user.first_name|default:user.username }}</span>
           <form method="post" action="{% url 'usuarios:logout' %}">
             {% csrf_token %}
@@ -43,19 +71,30 @@
   {% if messages %}
     <div class="max-w-6xl mx-auto w-full px-4 mt-4 space-y-2">
       {% for message in messages %}
-        <div class="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-          {{ message }}
+        <div class="notice {{ message.tags }} text-sm" role="status">
+          <span>{{ message }}</span><button type="button" data-dismiss aria-label="Cerrar aviso">×</button>
         </div>
       {% endfor %}
     </div>
   {% endif %}
 
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+  <main class="page-enter flex-1 max-w-6xl w-full mx-auto px-4 py-8">
     {% block content %}{% endblock %}
   </main>
 
   <footer class="border-t border-zinc-800 py-4 text-center text-xs text-zinc-500">
-    Barbería · Reservas y atención personalizada
+    THIRD CUT, Barbería
   </footer>
+</div>
+<div id="navigation-progress" aria-hidden="true"></div>
+<aside class="music" aria-label="Música ambiental">
+  <section id="music-panel" class="music-panel" hidden aria-label="Controles de música">
+    <h2>Música ambiental</h2><button type="button" id="music-toggle">Reproducir</button><button type="button" id="music-mute">Silenciar</button>
+    <label for="music-volume">Volumen</label><input id="music-volume" type="range" min="0" max="1" step="0.05" value="0.2">
+    <p id="music-status" class="music-status" role="status">Música pausada</p><button type="button" id="music-close">Cerrar controles</button>
+  </section>
+  <button id="vinyl" class="vinyl" type="button" aria-label="Abrir controles de música" aria-controls="music-panel" aria-expanded="false"><span aria-hidden="true">♪</span></button>
+  <audio id="ambiente" src="{% static 'thirdcut/ambiente.mp3' %}" preload="none" loop></audio>
+</aside>
 </body>
 </html>

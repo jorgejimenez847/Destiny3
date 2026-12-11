@@ -10,7 +10,7 @@ ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost").split(","
 
 # --- Apps instaladas ---
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "config.apps.AdministracionConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -24,6 +24,7 @@ INSTALLED_APPS = [
     "servicios",
     "barberos",
     "reservas",
+    "operaciones",
     # Tema de Tailwind
     "theme",
 ]
@@ -40,6 +41,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.navegacion.NavegacionParcialMiddleware",
 ]
 
 if DEBUG:
@@ -91,7 +93,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # --- Email (recuperación de contraseña) ---
 EMAIL_BACKEND = config(
     "EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend"
-)
+) or "django.core.mail.backends.console.EmailBackend"
 
 # --- Redirecciones de autenticación ---
 LOGIN_URL = "usuarios:login"
@@ -119,3 +121,14 @@ PAYPAL_RETURN_BASE = config(
 ).rstrip("/")
 RETENCION_MINUTOS = 10
 PROCESADOR_MAX_LATIDO_SEGUNDOS = 90
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
+EMAIL_HOST = config("EMAIL_HOST", default="")
+EMAIL_PORT = config("EMAIL_PORT", default=587, cast=lambda value: int(value or 587))
+EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = (config("EMAIL_USE_TLS", default="true") or "true").lower() in ("true", "yes", "on", "1")
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="") or "Third Cut <reservas@example.com>"
+EMAIL_TIMEOUT = 15

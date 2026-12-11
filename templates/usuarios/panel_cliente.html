@@ -1,10 +1,8 @@
-{% extends "base.html" %}
-{% block title %}Panel del cliente{% endblock %}
-{% block content %}
-<div class="rounded-2xl border border-zinc-800 bg-zinc-900 p-8">
-  <p class="text-xs uppercase tracking-wide text-amber-400">Rol: Cliente</p>
-  <h1 class="mt-1 text-3xl font-bold">Hola, {{ user.first_name|default:user.username }}</h1>
-  <p class="mt-2 text-zinc-400">Elige un horario disponible o consulta el estado de tu reserva y pago.</p>
-<a class="mt-6 inline-block rounded-lg bg-amber-500 px-4 py-3 font-semibold text-zinc-950" href="{% url 'reservas:lista' %}">Mis reservas</a>
-</div>
+{% extends "base.html" %}{% block title %}Panel del cliente{% endblock %}{% block content %}
+<div class="flex flex-wrap justify-between items-center gap-4"><div><h1 class="text-3xl font-bold">Hola, {{ user.first_name|default:user.username }}</h1><p class="mt-2 text-zinc-400">Aquí tienes tus próximas citas y las opciones para organizar tu visita.</p></div><a class="rounded-lg bg-amber-500 px-5 py-3 font-semibold text-zinc-950" href="{% url 'barberos:disponibilidad' %}">Reservar un servicio</a></div>
+<nav class="flex flex-wrap gap-5 mt-6 text-sm"><a class="text-amber-400" href="{% url 'reservas:lista' %}">Mis reservas</a><a class="text-amber-400" href="{% url 'operaciones:espera' %}">Lista de espera</a><a class="text-amber-400" href="{% url 'operaciones:preferencias' %}">Mis preferencias</a></nav>
+{% if oportunidades %}<section class="mt-8 rounded-2xl border border-amber-500/40 bg-zinc-900 p-6"><h2 class="text-xl font-semibold">Hay horarios para tus solicitudes</h2><div class="mt-4 space-y-4">{% for e in oportunidades %}<article class="flex flex-wrap justify-between items-center gap-3"><div><h3>{{ e.servicio.nombre }}</h3><p class="text-sm text-zinc-400 mt-1">{{ e.fecha|date:"d/m/Y" }}, desde {{ e.oportunidad_inicio|date:"H:i" }} con {{ e.oportunidad_barbero }}</p></div><a class="text-amber-400 underline" href="{{ e.consulta_url }}">Consultar horarios</a></article>{% endfor %}</div><p class="text-sm text-zinc-400 mt-4">Estas oportunidades no apartan el horario. Confirma tu selección para reservar.</p></section>{% endif %}
+<section class="mt-8"><div class="flex flex-wrap justify-between items-center gap-3"><h2 class="text-xl font-semibold">Tus próximas citas</h2><a class="text-sm text-amber-400" href="{% url 'reservas:lista' %}?vista=historial">Ver historial</a></div><div class="grid gap-4 mt-4 md:grid-cols-2">{% for cita in proximas %}{% include "reservas/includes/tarjeta_cliente.html" %}{% empty %}<div class="rounded-xl border border-zinc-800 p-6 text-zinc-400">No tienes próximas citas. Consulta los servicios y elige un horario cuando quieras.</div>{% endfor %}</div></section>
+{% if servicios_preferidos %}<section class="mt-8"><h2 class="text-xl font-semibold">Tus servicios preferidos</h2><div class="flex flex-wrap gap-3 mt-4">{% for servicio in servicios_preferidos %}<a class="rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 hover:border-amber-400" href="{% url 'barberos:disponibilidad' %}?servicio={{ servicio.pk }}">{{ servicio.nombre }}</a>{% endfor %}</div></section>{% endif %}
+{% if resenas_pendientes %}<section class="mt-8"><h2 class="text-xl font-semibold">¿Cómo estuvo tu visita?</h2><div class="mt-4 space-y-3">{% for c in resenas_pendientes %}<p>{{ c.servicio_nombre }}, {{ c.inicio|date:"d/m/Y" }} <a class="text-amber-400 underline ml-3" href="{% url 'operaciones:resena' c.pk %}">Escribir reseña</a></p>{% endfor %}</div></section>{% endif %}
 {% endblock %}

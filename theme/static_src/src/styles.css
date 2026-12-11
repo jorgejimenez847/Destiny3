@@ -18,3 +18,12 @@ input:is([type="date"], [type="time"], [type="datetime-local"])::-webkit-calenda
   filter: brightness(0) invert(1);
   cursor: pointer;
 }
+
+@theme {
+  --color-zinc-950: #111113;
+  --color-zinc-900: #1c1c20;
+  --color-zinc-800: #303036;
+  --color-zinc-100: #f3f3f5;
+  --color-amber-500: #d6a663;
+  --color-amber-400: #e5ba7c;
+}

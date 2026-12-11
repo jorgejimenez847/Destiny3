@@ -1,6 +1,6 @@
-# Destiny 3
+# Third Cut
 
-Sistema web de reservas para barbería · Desarrollo de Software VIII.
+Sistema web de reservas para barbería. Repositorio Destiny 3, Desarrollo de Software VIII.
 
 Equipo: Guillermo Cuevas, Jorge Jiménez, Jonathán Martínez, Luis González y Marlenis Quintero.
 
@@ -80,7 +80,7 @@ conda activate dsw8408
 python scripts/iniciar.py
 ```
 
-El lanzador comprueba la configuración y las migraciones, y compila los estilos si faltan antes de abrir el servidor. Después ejecuta Django, Tailwind y el procesador de retenciones con el mismo entorno. Abre http://127.0.0.1:8000/. Ctrl+C detiene los tres. Si alguno se detiene, el lanzador cierra la sesión para evitar reservas sin procesador.
+El lanzador comprueba la configuración y las migraciones, y compila los estilos si faltan antes de abrir el servidor. Después ejecuta Django, Tailwind y los procesadores de retenciones y correo con el mismo entorno. Abre http://127.0.0.1:8000/. Ctrl+C detiene todos los procesos. Si alguno se detiene, el lanzador cierra la sesión para evitar reservas sin procesador.
 
 Si prefieres iniciar por separado, ejecuta primero `python manage.py tailwind build`. Después puedes ejecutar cada comando en una terminal distinta:
 
@@ -88,6 +88,7 @@ Si prefieres iniciar por separado, ejecuta primero `python manage.py tailwind bu
 python manage.py runserver
 python manage.py tailwind start
 python manage.py procesar_retenciones
+python manage.py procesar_correos
 ```
 
 **El procesador debe permanecer activo.** Libera retenciones vencidas y consulta pagos cada pocos segundos, aunque nadie visite el sitio. Un latido controla su disponibilidad; no se aceptan reservas nuevas si lleva más de 90 segundos detenido. Para ejecutar un ciclo manual: `python manage.py procesar_retenciones --una-vez`.
@@ -125,3 +126,37 @@ python manage.py tailwind build
 - Reservas pausadas: inicia `procesar_retenciones`; comprueba su terminal y conectividad con PostgreSQL.
 
 Referencias de integración: [Orders v2](https://developer.paypal.com/api/orders/v2/), [OAuth](https://developer.paypal.com/api/rest/authentication/) e [idempotencia](https://developer.paypal.com/api/rest/reference/idempotency/).
+
+### Población local adicional
+
+Con `DJANGO_DEBUG=True`, ejecuta `python manage.py crear_poblacion_local` para añadir clientes, barberos, administradores y servicios sin reemplazar las cuentas existentes. Los accesos nuevos se guardan en `credenciales_locales.txt`, excluido de Git. No se generan transacciones PayPal ni reservas históricas con este comando.
+
+La identidad pública utiliza Third Cut. Los recursos de marca y el audio ambiental están en `theme/static/thirdcut/`. El reproductor conserva el volumen, la pausa y la posición; la reproducción con sonido depende del permiso del navegador.
+
+
+## Gestión y atención
+
+En el panel administrativo, **Operaciones** reúne estilos con fotografía y atribución, cupones, inventario, entradas, consumos, alertas y comisiones. Las existencias solo cambian mediante movimientos; un consumo no puede dejar cantidades negativas. La comisión se registra al completar una cita pagada, conservando el importe y porcentaje aplicados. Liquidar registra la operación interna; no envía dinero por PayPal.
+
+El cliente puede guardar preferencias, anotarse en la lista de espera y reseñar una cita completada. Para reprogramar, tanto la cita original como la nueva requieren 24 horas de anticipación; se conserva el servicio y el pago. El código de llegada se muestra en el detalle de la reserva confirmada y solo puede validarlo el barbero asignado o un administrador, una vez y el día de la cita. Los filtros de agenda incluyen día, semana y rango de fechas. La exportación PDF del administrador utiliza esos mismos filtros.
+
+### Datos locales
+
+Después de las migraciones puedes ejecutar:
+
+```powershell
+python manage.py crear_poblacion_local
+python manage.py preparar_operaciones_locales
+python manage.py crear_historial_local
+python manage.py cargar_estilos_abiertos
+```
+
+Estos comandos requieren `DJANGO_DEBUG=True` y conservan registros existentes. Los tres primeros preparan las cuentas, el inventario y hasta 180 reservas con actividad histórica. El historial utiliza referencias `LOCAL-`, no contacta PayPal ni envía correos. No se considera verificación externa, no habilita comprobantes PayPal y queda excluido del importe de pagos verificados del dashboard. Sus operaciones de atención y cancelación funcionan únicamente en desarrollo. Los accesos creados están en `credenciales_locales.txt`, excluido de Git.
+
+La carga de fotografías necesita Internet y comprueba la licencia y atribución de cada recurso de Wikimedia Commons. Si una fuente no responde, conserva el resto del catálogo y permite registrar fotografías desde Operaciones. Los archivos subidos se guardan en `media/`, excluido de Git; Django los sirve durante el desarrollo. El MP3 y los recursos de marca del reproductor sí forman parte de los archivos estáticos del proyecto.
+
+### Correo
+
+El procesador de correos entrega las notificaciones pendientes y prepara recordatorios para las próximas 24 horas. Se ejecuta separado del procesador de pagos para que un servidor SMTP lento no retrase vencimientos ni verificaciones. Los fallos de correo no revierten reservas ni pagos. Por defecto se utiliza la consola; para entregar mensajes configura en tu `.env` local `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` y `DEFAULT_FROM_EMAIL`. No publiques esos valores. Los envíos fallidos se reintentan hasta cinco veces, con una separación mínima de cinco minutos. La recuperación de contraseña utiliza la misma configuración.
+
+La navegación interna conserva el reproductor de música. Una salida a PayPal o una recarga completa recupera la posición y las preferencias guardadas, según los permisos de reproducción del navegador.

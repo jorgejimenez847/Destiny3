@@ -1,0 +1,20 @@
+{% load widget_tweaks %}
+{% if form.non_field_errors %}<div role="alert" class="text-sm text-amber-300">{{ form.non_field_errors }}</div>{% endif %}
+<p class="text-xs text-zinc-400">Los campos con * son obligatorios.</p>
+{% for field in form %}
+{% if field.is_hidden %}{{ field }}{% for error in field.errors %}<p role="alert" class="text-sm text-amber-300">{{ error }}</p>{% endfor %}
+{% else %}
+<div class="campo-edicion">
+{% if field.field.widget.input_type == 'checkbox' and field.field.widget.allow_multiple_selected %}
+<fieldset class="servicios-barbero" {% if field.help_text %}aria-describedby="{{ field.auto_id }}_helptext"{% endif %}><legend class="block text-sm text-zinc-300 mb-3">{{ field.label }}{% if field.field.required and not field.field.disabled %} *{% endif %}</legend>{{ field }}</fieldset>
+{% elif field.field.widget.input_type == 'checkbox' %}
+<label class="flex items-center gap-3 text-sm text-zinc-300" for="{{ field.id_for_label }}">{% render_field field class="h-5 w-5 accent-amber-500" %}<span>{{ field.label }}{% if field.field.required and not field.field.disabled %} *{% endif %}</span></label>
+{% else %}
+<label class="block text-sm text-zinc-300 mb-2" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required and not field.field.disabled %} *{% endif %}</label>
+{% render_field field class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-zinc-100 focus:border-amber-400" %}
+{% endif %}
+{% if field.help_text %}<div id="{{ field.auto_id }}_helptext" class="form-help mt-2 text-sm text-zinc-400">{{ field.help_text|safe }}</div>{% endif %}
+{% for error in field.errors %}<p role="alert" class="mt-2 text-sm text-amber-300">{{ error }}</p>{% endfor %}
+</div>
+{% endif %}
+{% endfor %}

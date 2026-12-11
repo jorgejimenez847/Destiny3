@@ -6,8 +6,15 @@ from .models import Servicio
 class ServicioForm(EstiloForm, forms.ModelForm):
     class Meta:
         model = Servicio
-        fields = ["nombre", "descripcion", "duracion_minutos", "precio", "activo"]
-        labels = {"precio": "Precio (USD)", "duracion_minutos": "Duración (minutos)"}
+        fields = [
+            "nombre",
+            "descripcion",
+            "duracion_minutos",
+            "precio",
+            "admite_estilo",
+            "activo",
+        ]
+        labels = {"precio": "Precio (USD)", "duracion_minutos": "Duración (minutos)", "descripcion": "Descripción"}
         widgets = {"descripcion": forms.Textarea(attrs={"rows": 3})}
 
 

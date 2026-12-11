@@ -109,7 +109,7 @@ class GestionReservaTests(ReservaTestCase):
                 "hasta": "2030-01-07",
                 "barbero": self.barbero.pk,
                 "servicio": self.servicio.pk,
-                "q": "Corte",
+                "q": self.cliente.username,
             },
         )
         self.assertEqual(list(respuesta.context["citas"]), [una])
@@ -134,10 +134,10 @@ class GestionReservaTests(ReservaTestCase):
             self.reservar(inicio=momento(9) + timedelta(days=7 * semana))
         self.client.force_login(self.admin)
         url = reverse("reservas:gestion")
-        respuesta = self.client.get(url, {"q": "Corte"})
-        self.assertContains(respuesta, "q=Corte&amp;pagina=2")
+        respuesta = self.client.get(url, {"q": self.cliente.username})
+        self.assertContains(respuesta, f"q={self.cliente.username}&amp;pagina=2")
         self.assertEqual(
-            len(self.client.get(url, {"q": "Corte", "pagina": 2}).context["citas"]), 1
+            len(self.client.get(url, {"q": self.cliente.username, "pagina": 2}).context["citas"]), 1
         )
 
     def test_no_se_puede_confirmar_pago_con_un_cambio_de_estado(self):
@@ -211,7 +211,7 @@ class GestionReservaTests(ReservaTestCase):
         respuesta = self.client.get(reverse("usuarios:panel_admin"))
         self.assertEqual(respuesta.context["total_reservas"], 0)
         self.assertEqual(respuesta.context["importe_confirmado"], Decimal("0.00"))
-        self.assertContains(respuesta, "Importes registrados en USD de pagos confirmados.")
+        self.assertContains(respuesta, "Los registros locales se muestran por separado y no son pagos verificados por PayPal.")
         self.assertNotContains(respuesta, "Sandbox")
         self.assertNotContains(respuesta, "demostración")
         for actor in (self.usuario, self.cliente):

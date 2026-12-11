@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Estilos de corte{% endblock %}{% block content %}<h1 class="text-3xl font-bold mb-6">Estilos de corte</h1>
+<div class="grid gap-5 md:grid-cols-3">{% for estilo in estilos %}<article class="style-card catalog-card rounded-xl border border-zinc-800 bg-zinc-900 p-5">{% if estilo.foto %}<img src="{{ estilo.foto.url }}" alt="{{ estilo.nombre }}" loading="lazy" class="style-photo w-full rounded-lg">{% endif %}<h2 class="mt-4 text-xl">{{ estilo.nombre }}</h2>
+<p class="mt-2 text-zinc-400">{{ estilo.descripcion }}</p>
+
+<a class="primary-action" href="{% url 'barberos:disponibilidad' %}?estilo={{ estilo.pk }}">Elegir este estilo</a>
+</article>{% empty %}<p>Todavía no hay estilos publicados.</p>{% endfor %}</div>
+{% if estilos %}<details class="photo-credits mt-8"><summary>Créditos de las fotografías</summary>
+<ul>{% for estilo in estilos %}<li><strong>{{ estilo.nombre }}</strong><p>{{ estilo.procedencia|urlize }}</p><p>{{ estilo.licencia|urlize }}</p></li>{% endfor %}</ul>
+</details>{% endif %}{% endblock %}

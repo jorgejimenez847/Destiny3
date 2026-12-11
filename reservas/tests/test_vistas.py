@@ -113,7 +113,7 @@ class VistasReservaTests(ReservaTestCase):
             self.client.get(
                 url, {"token": "ORDEN-TEST", "status": "COMPLETED"}
             ).status_code,
-            302,
+            200,
         )
         cita.refresh_from_db()
         self.assertEqual(cita.estado, "PENDIENTE")

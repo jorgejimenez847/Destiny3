@@ -5,6 +5,7 @@ app_name = "reservas"
 urlpatterns = [
     path("", views.lista, name="lista"),
     path("gestion/", paneles.gestion, name="gestion"),
+    path("gestion/<uuid:pk>/reembolso/", paneles.revisar_reembolso, name="revisar_reembolso"),
     path("gestion/<uuid:pk>/", paneles.detalle, name="gestion_detalle"),
     path("gestion/<uuid:pk>/estado/", paneles.estado, name="estado"),
     path("resumen/", views.resumen, name="resumen"),

@@ -31,10 +31,11 @@ def _pagina(canvas, documento):
     canvas.setFillColor(AMBAR)
     canvas.rect(0, alto - 116, ancho, 4, fill=1, stroke=0)
     canvas.setFont("ReservaBold", 19)
-    canvas.drawString(42, alto - 37, "DESTINY 3")
+    canvas.drawString(110, alto - 37, "THIRD CUT")
     canvas.setFillColor(colors.white)
     canvas.setFont("Reserva", 9)
-    canvas.drawString(42, alto - 55, "BARBERÍA")
+    canvas.drawString(110, alto - 55, "BARBERÍA")
+    canvas.drawImage(str(Path(__file__).resolve().parent.parent / "theme/static/thirdcut/logo-96.png"), 42, alto - 67, width=54, height=54, mask="auto")
     canvas.setFont("ReservaBold", 21)
     canvas.drawString(42, alto - 89, "Comprobante de reserva")
     canvas.setStrokeColor(colors.HexColor("#e4e4e7"))
@@ -52,7 +53,7 @@ def generar_pdf(cita):
     documento = SimpleDocTemplate(
         buffer, pagesize=A4, leftMargin=42, rightMargin=42,
         topMargin=140, bottomMargin=84,
-        title="Comprobante de reserva", author="Destiny 3",
+        title="Comprobante de reserva", author="Third Cut",
     )
     normal = ParagraphStyle("Normal", fontName="Reserva", fontSize=10, leading=15, textColor=ZINC)
     etiqueta = ParagraphStyle("Etiqueta", parent=normal, fontSize=9, textColor=GRIS)

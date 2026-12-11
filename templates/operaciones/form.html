@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}{{ titulo }}{% endblock %}{% block content %}
+<section class="mx-auto max-w-2xl rounded-2xl border border-zinc-800 bg-zinc-900 p-6 md:p-8">
+<p class="mb-5"><a class="text-sm text-amber-400 underline" href="{{ volver_url }}">{{ texto_volver|default:"Volver a la gestión" }}</a></p>
+<h1 class="text-2xl font-bold mb-6">{{ titulo }}</h1>
+<form method="post" enctype="multipart/form-data" class="space-y-5">{% csrf_token %}<input type="hidden" name="volver" value="{{ regreso_formulario|default:volver_url }}">
+{% include "includes/campos_edicion.html" %}
+{% include "includes/acciones_edicion.html" %}
+</form></section>{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Nuestros barberos{% endblock %}{% block content %}<h1 class="text-3xl font-bold mb-6">Nuestros barberos</h1>
+<div class="grid gap-5 md:grid-cols-3">{% for p in perfiles %}<article class="catalog-card rounded-xl border border-zinc-800 bg-zinc-900 p-6">
+<h2 class="text-xl">{{ p }}</h2>
+<p class="mt-2 text-amber-400">{{ p.especialidad }}</p>
+<p class="mt-3">{{ p.descripcion }}</p>
+<ul class="barber-services" aria-label="Servicios de {{ p }}">{% for servicio in p.servicios.all %}{% if servicio.activo %}<li>{{ servicio.nombre }}</li>{% endif %}{% endfor %}</ul>
+<p class="mt-3 text-sm text-zinc-400">{% if p.total %}{{ p.promedio|floatformat:1 }} de 5 ({{ p.total }} reseñas){% else %}Todavía no tiene reseñas.{% endif %}</p>
+<a class="primary-action" href="{% url 'barberos:disponibilidad' %}?barbero={{ p.pk }}">Consultar horarios</a>
+</article>{% empty %}<p class="text-zinc-400">Todavía no hay barberos disponibles.</p>{% endfor %}</div>{% endblock %}

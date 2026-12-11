@@ -1,4 +1,4 @@
-"""Inicia Django, Tailwind y el procesador con el mismo Python activo."""
+"""Inicia Django, Tailwind y los procesadores con el mismo Python activo."""
 
 from importlib.util import find_spec
 from pathlib import Path
@@ -55,6 +55,7 @@ def main():
         preparar(root)
         for argumentos in [
             ["procesar_retenciones"],
+            ["procesar_correos"],
             ["tailwind", "start"],
             ["runserver", "127.0.0.1:8000", "--noreload"],
         ]:
@@ -62,7 +63,7 @@ def main():
                 subprocess.Popen([sys.executable, "manage.py", *argumentos], cwd=root)
             )
         print(
-            "Destiny 3 disponible en http://127.0.0.1:8000/. Ctrl+C detiene los tres procesos.",
+            "Destiny 3 disponible en http://127.0.0.1:8000/. Ctrl+C detiene los procesos.",
             flush=True,
         )
         while all(p.poll() is None for p in procesos):

@@ -29,7 +29,7 @@ MENSAJES = {
 
 @register.filter
 def texto_reserva(texto):
-    return MENSAJES.get(texto, texto)
+    return str(MENSAJES.get(texto, texto)).replace("\u00b7", ",").replace("\u2014", ",")
 
 
 @register.filter

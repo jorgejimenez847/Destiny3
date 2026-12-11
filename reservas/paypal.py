@@ -112,6 +112,8 @@ class PayPalClient:
 
     @staticmethod
     def _id(valor):
+        if isinstance(valor, str) and valor.startswith("LOCAL-"):
+            raise PayPalError("Esta referencia no corresponde a una operación externa.", recuperable=False, codigo="REFERENCIA")
         if not isinstance(valor, str) or not re.fullmatch(r"[A-Za-z0-9-]{1,40}", valor):
             raise PayPalError(
                 "La referencia del pago no es válida.",
@@ -121,6 +123,8 @@ class PayPalClient:
         return valor
 
     def crear(self, cita, pago):
+        if cita.es_local:
+            raise PayPalError("Esta reserva no permite crear una orden externa.", recuperable=False, codigo="REFERENCIA")
         base = settings.PAYPAL_RETURN_BASE
         return self._solicitar(
             "POST",
@@ -132,7 +136,7 @@ class PayPalClient:
                     {
                         "reference_id": str(cita.pk),
                         "custom_id": str(cita.pk),
-                        "description": "Destiny 3 - reserva",
+                        "description": "Third Cut - reserva",
                         "amount": {
                             "currency_code": "USD",
                             "value": format(cita.precio, ".2f"),
@@ -142,7 +146,7 @@ class PayPalClient:
                 "payment_source": {
                     "paypal": {
                         "experience_context": {
-                            "brand_name": "Destiny 3",
+                            "brand_name": "Third Cut",
                             "shipping_preference": "NO_SHIPPING",
                             "user_action": "PAY_NOW",
                             "return_url": f"{base}/reservas/{cita.pk}/retorno/",
